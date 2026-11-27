@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>مدار فریب | Orbit Deceit</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0b1020; color: #e8f0ff; font-family: Tahoma, Arial, sans-serif; overflow: hidden; }
+    input, select, button { font: inherit; padding: 9px 11px; border-radius: 10px; border: 1px solid #334155; background: #0e1528; color: #e8f0ff; outline: none; }
+    button { cursor: pointer; background: #2563eb; border-color: #3b82f6; }
+    button:hover { background: #1d4ed8; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    .hidden { display: none !important; }
+
+    #lobby { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: radial-gradient(circle at top, #16224a, #070b16 70%); }
+    .card { width: min(520px, 100%); background: #151d35; border: 1px solid #26345c; border-radius: 18px; padding: 22px; box-shadow: 0 20px 80px #0008; }
+    .card h1 { margin: 0 0 4px; font-size: 28px; }
+    .card p { margin: 0 0 16px; color: #9fb0d0; font-size: 14px; }
+    .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 120px; }
+    #lobbyPlayers { margin-top: 16px; display: flex; flex-direction: column; gap: 7px; max-height: 200px; overflow: auto; }
+    .pitem { display: flex; align-items: center; gap: 8px; background: #0e1528; border: 1px solid #243050; padding: 8px; border-radius: 10px; font-size: 14px; }
+    .dot { width: 14px; height: 14px; border-radius: 50%; }
+
+    #game { position: absolute; inset: 0; }
+    canvas { width: 100%; height: 100%; display: block; background: #0a0f1f; }
+
+    #hud { position: absolute; top: 12px; right: 12px; background: #000a; border: 1px solid #26345c; padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.9; min-width: 210px; }
+    #actions { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    #chatlog { position: absolute; left: 12px; bottom: 12px; max-width: 360px; max-height: 30vh; overflow: auto; font-size: 13px; background: #0007; border: 1px solid #26345c; padding: 8px; border-radius: 12px; }
+    #chatlog div { margin-bottom: 4px; }
+    #meeting { position: absolute; inset: 0; background: #000d; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; z-index: 20; }
+    #meeting h2 { margin: 0; }
+    #meetingList { display: flex; flex-wrap: wrap; gap: 8px; max-width: 900px; justify-content: center; }
+    #meetingList button { background: #334155; border-color: #475569; }
+    #meetingList button:hover { background: #475569; }
+  </style>
+</head>
+<body>
+
+<div id="lobby">
+  <div class="card">
+    <h1>مدار فریب</h1>
+    <p>اعتماد کن، ولی نه زیاد. — MVP آنلاین</p>
+
+    <div class="row">
+      <input id="name" placeholder="نام" value="بازیکن" maxlength="16" />
+      <select id="color">
+        <option value="#ff4d4d">قرمز</option>
+        <option value="#4d79ff">آبی</option>
+        <option value="#4dff88">سبز</option>
+        <option value="#ffd24d">زرد</option>
+        <option value="#c44dff">بنفش</option>
+        <option value="#ff8a4d">نارنجی</option>
+        <option value="#4dfff0">فیروزه‌ای</option>
+        <option value="#ffffff">سفید</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <select id="character">
+        <option value="آرین">آرین — کاپیتان</option>
+        <option value="نیلا">نیلا — مهندس</option>
+        <option value="رها">رها — پزشک</option>
+        <option value="کِین">کِین — مرموز</option>
+        <option value="سورن">سورن — نگهبان</option>
+        <option value="میلا">میلا — دانشمند</option>
+        <option value="اِکو">اِکو — مسافر</option>
+        <option value="ویکس">ویکس — دزد</option>
+      </select>
+      <select id="skin">
+        <option value="default">اسکین پایه</option>
+        <option value="neon">نئون</option>
+        <option value="shadow">سایه</option>
+        <option value="gold">طلایی</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <input id="roomInput" placeholder="کد اتاق" maxlength="4" />
+      <button id="joinBtn">ورود به اتاق</button>
+      <button id="createBtn">ساخت اتاق</button>
+    </div>
+
+    <div id="lobbyMsg" style="margin-top:12px;color:#9fb0d0;font-size:14px;"></div>
+    <div id="lobbyPlayers"></div>
+
+    <div class="row">
+      <button id="startBtn" class="hidden">شروع بازی</button>
+      <button id="resetBtn" class="hidden">برگشت به لابی</button>
+    </div>
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <canvas id="cv" width="1000" height="700"></canvas>
+
+  <div id="hud">
+    <div id="roleText">نقش: نامشخص</div>
+    <div id="taskText">وظایف: 0 / 0</div>
+    <div id="sabText"></div>
+  </div>
+
+  <div id="actions">
+    <button id="taskBtn">انجام وظیفه</button>
+    <button id="killBtn">کشتن</button>
+    <button id="reportBtn">گزارش جسد</button>
+    <button id="sabBtn">خرابکاری</button>
+  </div>
+
+  <div id="chatlog"></div>
+
+  <div id="meeting" class="hidden">
+    <h2>جلسه اضطراری</h2>
+    <div id="meetingTimer"></div>
+    <div id="meetingList"></div>
+    <div class="row" style="width:min(520px,100%);">
+      <input id="chatInput" placeholder="پیام..." />
+      <button id="chatSend">ارسال</button>
+    </div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+  const $ = id => document.getElementById(id);
+
+  let myId = null;
+  let room = null;
+  let myRole = null;
+  let myPos = null;
+  let lastSend = 0;
+  const keys = {};
+
+  const STATIONS = [
+    { id: 'nav',     name: 'ناوبری',   x: 180, y: 140 },
+    { id: 'med',     name: 'درمان',    x: 820, y: 140 },
+    { id: 'elec',    name: 'برق',      x: 180, y: 560 },
+    { id: 'reactor', name: 'راکتور',   x: 820, y: 560 },
+    { id: 'comm',    name: 'ارتباطات', x: 500, y: 350 }
+  ];
+
+  const cv = $('cv');
+  const ctx = cv.getContext('2d');
+
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+  function playerData() {
+    return {
+      name: $('name').value,
+      color: $('color').value,
+      character: $('character').value,
+      skin: $('skin').value
+    };
+  }
+
+  $('createBtn').onclick = () => socket.emit('createRoom', playerData());
+  $('joinBtn').onclick = () => socket.emit('joinRoom', { ...playerData(), room: $('roomInput').value.trim().toUpperCase() });
+  $('startBtn').onclick = () => socket.emit('start');
+  $('resetBtn').onclick = () => socket.emit('reset');
+
+  socket.on('joined', data => { myId = data.id; $('lobbyMsg').textContent = 'کد اتاق: ' + data.code; });
+  socket.on('toast', msg => { $('lobbyMsg').textContent = msg; addChat({ name: 'سیستم', text: msg }); });
+  socket.on('role', data => { myRole = data.role; });
+  socket.on('meetingEnd', data => { myPos = null; addChat({ name: 'سیستم', text: data.message }); });
+  socket.on('chat', msg => addChat(msg));
+
+  socket.on('positions', pos => {
+    if (!room) return;
+    for (const p of room.players) {
+      if (pos[p.id]) { p.x = pos[p.id].x; p.y = pos[p.id].y; p.alive = pos[p.id].alive; }
+    }
+  });
+
+  socket.on('room', data => {
+    room = data;
+    const me = room.players.find(p => p.id === myId);
+    if (me && (!myPos || room.state === 'lobby' || room.state === 'ended')) myPos = { x: me.x, y: me.y };
+    syncUI();
+  });
+
+  function addChat(msg) {
+    const d = document.createElement('div');
+    d.textContent = msg.name + ': ' + msg.text;
+    $('chatlog').appendChild(d);
+    $('chatlog').scrollTop = 1e9;
+  }
+
+  function syncUI() {
+    if (!room) return;
+    const inLobby = room.state === 'lobby' || room.state === 'ended';
+    $('lobby').classList.toggle('hidden', !inLobby);
+    $('game').classList.toggle('hidden', inLobby);
+    $('meeting').classList.toggle('hidden', room.state !== 'meeting');
+    $('startBtn').classList.toggle('hidden', !(room.host === myId && room.state === 'lobby'));
+    $('resetBtn').classList.toggle('hidden', !(room.host === myId && room.state === 'ended'));
+
+    if (inLobby) {
+      $('lobbyPlayers').innerHTML = '';
+      for (const p of room.players) {
+        const d = document.createElement('div');
+        d.className = 'pitem';
+        d.innerHTML =
+          '<span class="dot" style="background:' + p.color + '"></span>' +
+          '<span>' + escapeHtml(p.name) + '</span>' +
+          '<span style="color:#9fb0d0">' + escapeHtml(p.character) + '</span>' +
+          (p.id === room.host ? '<span style="margin-right:auto;color:#facc15">میزبان</span>' : '');
+        $('lobbyPlayers').appendChild(d);
+      }
+      if (room.state === 'ended') {
+        $('lobbyMsg').textContent = (room.winner === 'crew' ? 'خدمه برنده شد: ' : 'خیانتکار برنده شد: ') + (room.reason || '');
+      }
+    }
+
+    if (room.state === 'meeting') renderMeeting();
+    updateHud();
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
+  function renderMeeting() {
+    const list = $('meetingList');
+    list.innerHTML = '';
+    for (const p of room.players.filter(p => p.alive)) {
+      const b = document.createElement('button');
+      b.textContent = 'رأی به ' + p.name;
+      b.onclick = () => socket.emit('vote', p.id);
+      list.appendChild(b);
+    }
+    const skip = document.createElement('button');
+    skip.textContent = 'رد کردن';
+    skip.onclick = () => socket.emit('vote', 'skip');
+    list.appendChild(skip);
+  }
+
+  function updateHud() {
+    if (!room) return;
+    if (myRole) $('roleText').textContent = 'نقش: ' + (myRole === 'impostor' ? 'خیانتکار' : 'خدمه');
+    $('taskText').textContent = 'وظایف: ' + room.tasksDone + ' / ' + room.tasksTotal;
+    $('sabText').textContent = room.sabotage?.active
+      ? '⚠ خرابکاری! ' + room.sabotage.remaining + ' ثانیه — راکتور را رفع کن'
+      : '';
+  }
+
+  function nearestStation() {
+    if (!myPos) return null;
+    let best = null, bestD = 70;
+    for (const st of STATIONS) {
+      const d = dist(myPos, st);
+      if (d < bestD) { bestD = d; best = st; }
+    }
+    return best;
+  }
+
+  function nearestTarget() {
+    if (!room || !myPos) return null;
+    let best = null, bestD = 70;
+    for (const p of room.players) {
+      if (p.id === myId || !p.alive) continue;
+      const d = dist(myPos, p);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best;
+  }
+
+  function nearestBody() {
+    if (!room || !myPos) return null;
+    for (const b of room.bodies) if (dist(myPos, b) < 80) return b;
+    return null;
+  }
+
+  function updateActions() {
+    const me = room?.players.find(p => p.id === myId);
+    const alive = room?.state === 'playing' && me?.alive;
+    $('taskBtn').classList.toggle('hidden', myRole !== 'crew');
+    $('killBtn').classList.toggle('hidden', myRole !== 'impostor');
+    $('sabBtn').classList.toggle('hidden', myRole !== 'impostor');
+    $('reportBtn').classList.toggle('hidden', !alive);
+
+    if (!alive) {
+      $('taskBtn').disabled = true; $('killBtn').disabled = true;
+      $('reportBtn').disabled = true; $('sabBtn').disabled = true;
+      return;
+    }
+    $('taskBtn').disabled = !nearestStation();
+    $('killBtn').disabled = !nearestTarget();
+    $('reportBtn').disabled = !nearestBody();
+    $('sabBtn').disabled = !!room.sabotage?.active;
+  }
+
+  $('taskBtn').onclick = () => { const st = nearestStation(); if (st) socket.emit('task', st.id); };
+  $('killBtn').onclick = () => { const t = nearestTarget(); if (t) socket.emit('kill', t.id); };
+  $('reportBtn').onclick = () => socket.emit('report');
+  $('sabBtn').onclick = () => socket.emit('sabotage');
+
+  function sendChat() {
+    const v = $('chatInput').value.trim();
+    if (!v) return;
+    socket.emit('chat', v);
+    $('chatInput').value = '';
+  }
+  $('chatSend').onclick = sendChat;
+  $('chatInput').onkeydown = e => { if (e.key === 'Enter') sendChat(); };
+
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) {
+      keys[k] = true; e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  function draw() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '#0a0f1f';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+
+    ctx.strokeStyle = '#141e38';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= cv.width; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cv.height); ctx.stroke(); }
+    for (let y = 0; y <= cv.height; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cv.width, y); ctx.stroke(); }
+
+    for (const st of STATIONS) {
+      ctx.fillStyle = '#172554';
+      ctx.strokeStyle = '#3b82f6';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(st.x - 48, st.y - 28, 96, 56, 10);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#cfe0ff';
+      ctx.font = '14px Tahoma';
+      ctx.textAlign = 'center';
+      ctx.fillText(st.name, st.x, st.y + 5);
+    }
+
+    if (!room) return;
+
+    for (const b of room.bodies) {
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(b.x - 12, b.y - 12); ctx.lineTo(b.x + 12, b.y + 12);
+      ctx.moveTo(b.x + 12, b.y - 12); ctx.lineTo(b.x - 12, b.y + 12);
+      ctx.stroke();
+    }
+
+    for (const p of room.players) {
+      if (!p.alive) continue;
+      const pos = p.id === myId && myPos ? myPos : p;
+      ctx.globalAlpha = p.id === myId ? 1 : 0.95;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = p.id === myId ? '#ffffff' : '#00000055';
+      ctx.lineWidth = p.id === myId ? 3 : 2;
+      ctx.stroke();
+      ctx.fillStyle = '#e8f0ff';
+      ctx.font = '13px Tahoma';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.name, pos.x, pos.y - 27);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function loop(t) {
+    if (room && room.state === 'playing') {
+      const me = room.players.find(p => p.id === myId);
+      if (me && me.alive) {
+        if (!myPos) myPos = { x: me.x, y: me.y };
+        let dx = 0, dy = 0;
+        if (keys['w'] || keys['arrowup']) dy--;
+        if (keys['s'] || keys['arrowdown']) dy++;
+        if (keys['a'] || keys['arrowleft']) dx--;
+        if (keys['d'] || keys['arrowright']) dx++;
+        if (dx || dy) {
+          const len = Math.hypot(dx, dy);
+          myPos.x += dx / len * 4.2;
+          myPos.y += dy / len * 4.2;
+          myPos.x = Math.max(0, Math.min(1000, myPos.x));
+          myPos.y = Math.max(0, Math.min(700, myPos.y));
+          if (t - lastSend > 50) { socket.emit('move', myPos); lastSend = t; }
+        }
+      }
+    }
+
+    if (room && room.state === 'meeting' && room.meetingEnds) {
+      $('meetingTimer').textContent = 'زمان رأی‌گیری: ' + Math.max(0, Math.ceil((room.meetingEnds - Date.now()) / 1000)) + ' ثانیه';
+    }
+
+    draw();
+    updateActions();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+</script>
+</body>
+</html>
